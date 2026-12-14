@@ -35,5 +35,6 @@ Enter Club lets a visitor pick or randomize a character and username. A new name
 - Free chips stop at 5,000.00.
 - Event seat: 25 chips burned. Not paid to the club.
 - At zero, that character is out. Restart requires a different character. A new username can use any character and starts at 5,000.00.
+- Games: Blackjack / 21 with Inez, craps with Benny, Texas Hold'em with Cass. Play chips only. No rake, no cash-out.
 - The header shows the last change, such as `seat fee −25.00` or `out of chips`.
 - No shop, no rake, no cash-out, no automatic refill.
