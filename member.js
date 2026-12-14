@@ -1,14 +1,14 @@
 (function () {
   "use strict";
 
-  var START_CHIPS = 1000;
-  var FLOOR = 200;
+  var START_CHIPS = 5000;
   var CAP = 5000;
   var SEAT_FEE = 25;
   var MEMBER_KEY = "vice-member";
   var BANKS_KEY = "vice-banks";
   var LEDGER_KEY = "vice-ledger";
   var SEATS_KEY = "vice-seats";
+  var BUSTS_KEY = "vice-busts";
 
   var CHARACTERS = [
     { id: "lina", name: "Lina Voss", title: "Night host", img: "assets/characters/lina.jpg" },
@@ -62,8 +62,48 @@
     return String(value || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 16);
   }
 
+  function formatAmount(n) {
+    return Number(n || 0).toLocaleString(undefined, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
   function formatChips(n) {
-    return Number(n || 0).toLocaleString() + " play chips";
+    return formatAmount(n) + " play chips";
+  }
+
+  function bustMap() {
+    return readJson(BUSTS_KEY, {});
+  }
+
+  function bustedIds(username) {
+    return bustMap()[username] || [];
+  }
+
+  function isBusted(username, id) {
+    return !!username && bustedIds(username).indexOf(id) !== -1;
+  }
+
+  function markBust(username, id) {
+    var all = bustMap();
+    var list = all[username] || [];
+    if (list.indexOf(id) === -1) list.push(id);
+    all[username] = list;
+    window.localStorage.setItem(BUSTS_KEY, JSON.stringify(all));
+  }
+
+  function availableCharacters(username) {
+    var open = [];
+    for (var i = 0; i < CHARACTERS.length; i++) {
+      if (!isBusted(username, CHARACTERS[i].id)) open.push(CHARACTERS[i]);
+    }
+    return open;
+  }
+
+  function isBroke(username) {
+    var all = banks();
+    return typeof all[username] === "number" && all[username] <= 0;
   }
 
   function ensureBank(username) {
@@ -71,6 +111,12 @@
     if (typeof all[username] !== "number") {
       all[username] = Math.min(START_CHIPS, CAP);
       saveBanks(all);
+    } else if (all[username] === 1000 && !lastLedger(username) && !bustedIds(username).length) {
+      var seats = seatMap()[username];
+      if (!seats || !Object.keys(seats).length) {
+        all[username] = Math.min(START_CHIPS, CAP);
+        saveBanks(all);
+      }
     }
     return all[username];
   }
@@ -89,23 +135,6 @@
     return ledgerMap()[username] || "";
   }
 
-  function floorUsed(username) {
-    return window.sessionStorage.getItem("vice-floor-" + username) === "1";
-  }
-
-  function applyFloor(username) {
-    var all = banks();
-    var current = typeof all[username] === "number" ? all[username] : 0;
-    if (current >= FLOOR || current >= CAP || floorUsed(username)) return current;
-    var next = Math.min(FLOOR, CAP);
-    var gained = next - current;
-    all[username] = next;
-    saveBanks(all);
-    window.sessionStorage.setItem("vice-floor-" + username, "1");
-    setLedger(username, "floor refill +" + gained);
-    return next;
-  }
-
   function seatMap() {
     return readJson(SEATS_KEY, {});
   }
@@ -122,27 +151,44 @@
     window.localStorage.setItem(SEATS_KEY, JSON.stringify(all));
   }
 
+  function clearSeats(username) {
+    var all = seatMap();
+    delete all[username];
+    window.localStorage.setItem(SEATS_KEY, JSON.stringify(all));
+  }
+
   var selectedId = CHARACTERS[0].id;
   var dialog = null;
   var nameInput = null;
   var statusLine = null;
 
   function paintCards() {
+    var username = cleanName(nameInput.value);
     var cards = dialog.querySelectorAll(".char-card");
     for (var i = 0; i < cards.length; i++) {
-      var on = cards[i].getAttribute("data-id") === selectedId;
+      var id = cards[i].getAttribute("data-id");
+      var blocked = isBusted(username, id);
+      var on = id === selectedId && !blocked;
       cards[i].classList.toggle("is-selected", on);
+      cards[i].classList.toggle("is-busted", blocked);
+      cards[i].disabled = blocked;
       cards[i].setAttribute("aria-pressed", on ? "true" : "false");
     }
   }
 
   function setRandomLook() {
-    selectedId = pick(CHARACTERS).id;
+    var choices = availableCharacters(cleanName(nameInput.value));
+    if (!choices.length) {
+      statusLine.textContent = "Every character for this name is out. Choose a new username.";
+      return;
+    }
+    selectedId = pick(choices).id;
     paintCards();
   }
 
   function setRandomName() {
     nameInput.value = randomUsername();
+    paintCards();
     refreshStatus();
   }
 
@@ -151,6 +197,12 @@
     var all = banks();
     if (!username) {
       statusLine.textContent = "New names start with " + formatChips(START_CHIPS) + ".";
+      return;
+    }
+    if (isBroke(username)) {
+      statusLine.textContent = availableCharacters(username).length
+        ? "Out of chips. A different character starts with " + formatChips(START_CHIPS) + "."
+        : "Every character for this name is out. Choose a new username.";
       return;
     }
     if (typeof all[username] === "number") {
@@ -162,8 +214,27 @@
 
   function openDialog() {
     var current = member();
-    selectedId = current ? current.characterId : pick(CHARACTERS).id;
+    var broke = current && isBroke(current.username);
+    if (broke) markBust(current.username, current.characterId);
+    if (broke) {
+      var choices = availableCharacters(current.username);
+      selectedId = choices.length ? choices[0].id : current.characterId;
+    } else {
+      selectedId = current ? current.characterId : pick(CHARACTERS).id;
+    }
     nameInput.value = current ? current.username : randomUsername();
+    var title = document.getElementById("login-title");
+    var blurb = document.getElementById("login-blurb");
+    var join = document.getElementById("join-floor");
+    if (broke) {
+      title.textContent = "Out of chips";
+      blurb.textContent = "This character is done. Pick a different character to start again with " + formatChips(START_CHIPS) + ". The same look cannot play again under this name. Chips have no cash value.";
+      join.textContent = "Restart";
+    } else {
+      title.textContent = "Take a look and a name";
+      blurb.textContent = "Pick a character or roll a random one, then keep or reroll your username. New names start with " + formatChips(START_CHIPS) + ". If that character hits zero, you must restart as a different character. Chips have no cash value and cannot be redeemed.";
+      join.textContent = "Start with play chips";
+    }
     paintCards();
     refreshStatus();
     dialog.hidden = false;
@@ -181,7 +252,24 @@
       nameInput.focus();
       return;
     }
-    var balance = ensureBank(username);
+    if (isBusted(username, selectedId)) {
+      statusLine.textContent = availableCharacters(username).length
+        ? "That character is out. Pick a different one."
+        : "Every character for this name is out. Choose a new username.";
+      return;
+    }
+    var existing = banks()[username];
+    var balance;
+    if (typeof existing === "number" && existing <= 0) {
+      var all = banks();
+      all[username] = Math.min(START_CHIPS, CAP);
+      saveBanks(all);
+      clearSeats(username);
+      setLedger(username, "new character +" + formatAmount(START_CHIPS));
+      balance = all[username];
+    } else {
+      balance = ensureBank(username);
+    }
     window.localStorage.setItem(MEMBER_KEY, JSON.stringify({
       characterId: selectedId,
       username: username
@@ -230,6 +318,9 @@
     if (!current) {
       button.textContent = "Enter club to take a seat";
       button.addEventListener("click", openDialog);
+    } else if (isBroke(current.username)) {
+      button.textContent = "Out of chips";
+      button.addEventListener("click", openDialog);
     } else if (hasSeat(current.username, eventId)) {
       button.textContent = "Seated";
       button.disabled = true;
@@ -237,10 +328,10 @@
       var balance = banks()[current.username];
       if (typeof balance !== "number") balance = 0;
       if (balance < SEAT_FEE) {
-        button.textContent = "Need " + SEAT_FEE + " play chips";
+        button.textContent = "Need " + formatAmount(SEAT_FEE) + " play chips";
         button.disabled = true;
       } else {
-        button.textContent = "Take a seat · " + SEAT_FEE + " chips";
+        button.textContent = "Take a seat · " + formatAmount(SEAT_FEE) + " chips";
         button.addEventListener("click", function () {
           takeSeat(eventId);
         });
@@ -265,14 +356,25 @@
 
   function takeSeat(eventId) {
     var current = member();
-    if (!current || hasSeat(current.username, eventId)) return;
+    if (!current || hasSeat(current.username, eventId) || isBroke(current.username)) return;
     var all = banks();
     var balance = all[current.username];
     if (typeof balance !== "number" || balance < SEAT_FEE) return;
     all[current.username] = balance - SEAT_FEE;
+    if (all[current.username] <= 0) {
+      all[current.username] = 0;
+      saveBanks(all);
+      markSeat(current.username, eventId);
+      markBust(current.username, current.characterId);
+      setLedger(current.username, "out of chips");
+      renderSlot(0);
+      mountSeats();
+      openDialog();
+      return;
+    }
     saveBanks(all);
     markSeat(current.username, eventId);
-    setLedger(current.username, "seat fee −" + SEAT_FEE);
+    setLedger(current.username, "seat fee −" + formatAmount(SEAT_FEE));
     renderSlot(all[current.username]);
     mountSeats();
   }
@@ -293,11 +395,7 @@
     dialog.innerHTML =
       '<div class="login-card" role="dialog" aria-modal="true" aria-labelledby="login-title">' +
       '<h2 id="login-title">Take a look and a name</h2>' +
-      '<p class="muted">Pick a character or roll a random one, then keep or reroll your username. New names start with ' +
-      START_CHIPS.toLocaleString() +
-      " play chips. Under " + FLOOR + " once a visit, the stack is topped back up to " + FLOOR +
-      ". Free chips stop at " + CAP.toLocaleString() +
-      ". Chips have no cash value and cannot be redeemed.</p>" +
+      '<p class="muted" id="login-blurb"></p>' +
       '<div class="char-grid" id="char-grid"></div>' +
       '<div class="login-actions">' +
       '<button type="button" class="ghost-btn" id="random-look">Random character</button>' +
@@ -324,6 +422,7 @@
       button.querySelector("span").textContent = character.name;
       button.querySelector("small").textContent = character.title;
       button.addEventListener("click", function () {
+        if (button.disabled) return;
         selectedId = character.id;
         paintCards();
       });
@@ -336,7 +435,10 @@
     dialog.querySelector("#random-name").addEventListener("click", setRandomName);
     dialog.querySelector("#join-floor").addEventListener("click", confirmJoin);
     dialog.querySelector("#close-login").addEventListener("click", closeDialog);
-    nameInput.addEventListener("input", refreshStatus);
+    nameInput.addEventListener("input", function () {
+      paintCards();
+      refreshStatus();
+    });
     dialog.addEventListener("click", function (event) {
       if (event.target === dialog) closeDialog();
     });
@@ -345,12 +447,10 @@
     });
 
     var current = member();
-    if (current) {
-      ensureBank(current.username);
-      applyFloor(current.username);
-    }
+    if (current) ensureBank(current.username);
     renderSlot();
     mountSeats();
+    if (current && isBroke(current.username)) openDialog();
   }
 
   if (document.readyState === "loading") {
