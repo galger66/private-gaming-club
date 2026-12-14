@@ -2,8 +2,13 @@
   "use strict";
 
   var START_CHIPS = 1000;
+  var FLOOR = 200;
+  var CAP = 5000;
+  var SEAT_FEE = 25;
   var MEMBER_KEY = "vice-member";
   var BANKS_KEY = "vice-banks";
+  var LEDGER_KEY = "vice-ledger";
+  var SEATS_KEY = "vice-seats";
 
   var CHARACTERS = [
     { id: "lina", name: "Lina Voss", title: "Night host", img: "assets/characters/lina.jpg" },
@@ -64,10 +69,57 @@
   function ensureBank(username) {
     var all = banks();
     if (typeof all[username] !== "number") {
-      all[username] = START_CHIPS;
+      all[username] = Math.min(START_CHIPS, CAP);
       saveBanks(all);
     }
     return all[username];
+  }
+
+  function ledgerMap() {
+    return readJson(LEDGER_KEY, {});
+  }
+
+  function setLedger(username, text) {
+    var all = ledgerMap();
+    all[username] = text;
+    window.localStorage.setItem(LEDGER_KEY, JSON.stringify(all));
+  }
+
+  function lastLedger(username) {
+    return ledgerMap()[username] || "";
+  }
+
+  function floorUsed(username) {
+    return window.sessionStorage.getItem("vice-floor-" + username) === "1";
+  }
+
+  function applyFloor(username) {
+    var all = banks();
+    var current = typeof all[username] === "number" ? all[username] : 0;
+    if (current >= FLOOR || current >= CAP || floorUsed(username)) return current;
+    var next = Math.min(FLOOR, CAP);
+    var gained = next - current;
+    all[username] = next;
+    saveBanks(all);
+    window.sessionStorage.setItem("vice-floor-" + username, "1");
+    setLedger(username, "floor refill +" + gained);
+    return next;
+  }
+
+  function seatMap() {
+    return readJson(SEATS_KEY, {});
+  }
+
+  function hasSeat(username, eventId) {
+    var all = seatMap();
+    return !!(all[username] && all[username][eventId]);
+  }
+
+  function markSeat(username, eventId) {
+    var all = seatMap();
+    if (!all[username]) all[username] = {};
+    all[username][eventId] = true;
+    window.localStorage.setItem(SEATS_KEY, JSON.stringify(all));
   }
 
   var selectedId = CHARACTERS[0].id;
@@ -136,11 +188,13 @@
     }));
     closeDialog();
     renderSlot(balance);
+    mountSeats();
   }
 
   function signOut() {
     window.localStorage.removeItem(MEMBER_KEY);
     renderSlot();
+    mountSeats();
   }
 
   function renderSlot(knownBalance) {
@@ -154,15 +208,73 @@
     }
     var look = characterById(current.characterId);
     var balance = typeof knownBalance === "number" ? knownBalance : ensureBank(current.username);
+    var note = lastLedger(current.username);
     slot.innerHTML =
       '<button type="button" class="member-chip" id="member-chip">' +
       '<img src="' + look.img + '" alt="" width="36" height="36">' +
-      '<span><strong></strong><em></em></span></button>' +
+      '<span><strong></strong><em></em><small class="ledger"></small></span></button>' +
       '<button type="button" class="leave-btn" id="leave-club">Leave</button>';
     slot.querySelector("strong").textContent = current.username;
     slot.querySelector("em").textContent = formatChips(balance);
+    slot.querySelector(".ledger").textContent = note;
     slot.querySelector("#member-chip").addEventListener("click", openDialog);
     slot.querySelector("#leave-club").addEventListener("click", signOut);
+  }
+
+  function paintSeat(holder, eventId) {
+    var current = member();
+    holder.innerHTML = "";
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "seat-btn";
+    if (!current) {
+      button.textContent = "Enter club to take a seat";
+      button.addEventListener("click", openDialog);
+    } else if (hasSeat(current.username, eventId)) {
+      button.textContent = "Seated";
+      button.disabled = true;
+    } else {
+      var balance = banks()[current.username];
+      if (typeof balance !== "number") balance = 0;
+      if (balance < SEAT_FEE) {
+        button.textContent = "Need " + SEAT_FEE + " play chips";
+        button.disabled = true;
+      } else {
+        button.textContent = "Take a seat · " + SEAT_FEE + " chips";
+        button.addEventListener("click", function () {
+          takeSeat(eventId);
+        });
+      }
+    }
+    holder.appendChild(button);
+  }
+
+  function mountSeats() {
+    var cards = document.querySelectorAll("[data-event]");
+    for (var i = 0; i < cards.length; i++) {
+      var card = cards[i];
+      var holder = card.querySelector(".seat-slot");
+      if (!holder) {
+        holder = document.createElement("div");
+        holder.className = "seat-slot";
+        card.appendChild(holder);
+      }
+      paintSeat(holder, card.getAttribute("data-event"));
+    }
+  }
+
+  function takeSeat(eventId) {
+    var current = member();
+    if (!current || hasSeat(current.username, eventId)) return;
+    var all = banks();
+    var balance = all[current.username];
+    if (typeof balance !== "number" || balance < SEAT_FEE) return;
+    all[current.username] = balance - SEAT_FEE;
+    saveBanks(all);
+    markSeat(current.username, eventId);
+    setLedger(current.username, "seat fee −" + SEAT_FEE);
+    renderSlot(all[current.username]);
+    mountSeats();
   }
 
   function mount() {
@@ -183,7 +295,9 @@
       '<h2 id="login-title">Take a look and a name</h2>' +
       '<p class="muted">Pick a character or roll a random one, then keep or reroll your username. New names start with ' +
       START_CHIPS.toLocaleString() +
-      " play chips. Chips have no cash value and cannot be redeemed.</p>" +
+      " play chips. Under " + FLOOR + " once a visit, the stack is topped back up to " + FLOOR +
+      ". Free chips stop at " + CAP.toLocaleString() +
+      ". Chips have no cash value and cannot be redeemed.</p>" +
       '<div class="char-grid" id="char-grid"></div>' +
       '<div class="login-actions">' +
       '<button type="button" class="ghost-btn" id="random-look">Random character</button>' +
@@ -230,7 +344,13 @@
       if (event.key === "Escape" && !dialog.hidden) closeDialog();
     });
 
+    var current = member();
+    if (current) {
+      ensureBank(current.username);
+      applyFloor(current.username);
+    }
     renderSlot();
+    mountSeats();
   }
 
   if (document.readyState === "loading") {
