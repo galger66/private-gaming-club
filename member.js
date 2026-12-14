@@ -453,6 +453,63 @@
     if (current && isBroke(current.username)) openDialog();
   }
 
+  function roundChips(amount) {
+    return Math.round(Number(amount));
+  }
+
+  window.ViceClub = {
+    member: function () {
+      return member();
+    },
+    balance: function () {
+      var current = member();
+      if (!current) return null;
+      return ensureBank(current.username);
+    },
+    debit: function (amount, note) {
+      var current = member();
+      amount = roundChips(amount);
+      if (!current || amount <= 0 || isBusted(current.username, current.characterId)) return null;
+      var balance = ensureBank(current.username);
+      if (balance < amount) return null;
+      var all = banks();
+      all[current.username] = balance - amount;
+      saveBanks(all);
+      setLedger(current.username, note);
+      renderSlot(all[current.username]);
+      return all[current.username];
+    },
+    credit: function (amount, note) {
+      var current = member();
+      amount = roundChips(amount);
+      if (!current || amount <= 0 || isBusted(current.username, current.characterId)) return null;
+      var all = banks();
+      var balance = typeof all[current.username] === "number" ? all[current.username] : ensureBank(current.username);
+      all[current.username] = balance + amount;
+      saveBanks(all);
+      setLedger(current.username, note);
+      renderSlot(all[current.username]);
+      return all[current.username];
+    },
+    note: function (text) {
+      var current = member();
+      if (!current || isBusted(current.username, current.characterId)) return;
+      setLedger(current.username, text);
+      renderSlot();
+    },
+    finishHand: function () {
+      var current = member();
+      if (!current || isBusted(current.username, current.characterId)) return;
+      var balance = banks()[current.username];
+      if (typeof balance === "number" && balance <= 0) {
+        markBust(current.username, current.characterId);
+        setLedger(current.username, "out of chips");
+        renderSlot(0);
+        openDialog();
+      }
+    }
+  };
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", mount);
   } else {
