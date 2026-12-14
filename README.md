@@ -23,3 +23,6 @@ Simple static website for a private members gaming club (social / non-real-money
    **https://galger66.github.io/private-gaming-club/**
 
 All content is placeholder and for early-stage planning only.
+
+## Music
+`music.js` adds a glowing NEON BEATS control: play/pause, four original procedural synthwave tracks, volume, and a level meter. Nothing is a third-party recording. Browsers start sound only after a click.
