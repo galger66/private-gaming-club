@@ -483,3 +483,35 @@ footer {
   nav { align-items: stretch; }
   .member-slot { width: 100%; }
 }
+
+.ledger {
+  display: block;
+  color: var(--muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
+  text-transform: none;
+}
+
+.member-chip .ledger:empty { display: none; }
+
+.seat-slot { margin-top: 0.75rem; }
+
+.seat-btn {
+  cursor: pointer;
+  font-family: "Oswald", sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid var(--pink);
+  background: transparent;
+  color: var(--pink);
+  padding: 0.45rem 0.7rem;
+  box-shadow: 0 0 8px rgba(255, 45, 149, 0.25);
+}
+
+.seat-btn:disabled {
+  cursor: default;
+  opacity: 0.75;
+  border-color: var(--purple);
+  color: var(--muted);
+  box-shadow: none;
+}
