@@ -26,3 +26,6 @@ All content is placeholder and for early-stage planning only.
 
 ## Music
 `music.js` adds a glowing NEON BEATS control: play/pause, four original procedural synthwave tracks, volume, and a level meter. Nothing is a third-party recording. Browsers start sound only after a click.
+
+## Play chips
+Enter Club lets a visitor pick or randomize a character and username. A new name starts with 1,000 play chips, saved only in that browser. Chips have no cash value and cannot be redeemed. This is not a real-money account.
