@@ -45,6 +45,41 @@
     return lines[Math.floor(Math.random() * lines.length)];
   }
 
+  function isSoft(cards) {
+    var total = 0;
+    var aces = 0;
+    cards.forEach(function (card) {
+      if (card.r === 1) {
+        aces += 1;
+        total += 11;
+      } else if (card.r >= 10) {
+        total += 10;
+      } else {
+        total += card.r;
+      }
+    });
+    while (total > 21 && aces) {
+      total -= 10;
+      aces -= 1;
+    }
+    return aces > 0 && total <= 21;
+  }
+
+  function boneName(total, a, b) {
+    var hard = a === b;
+    if (total === 2) return "Snake eyes";
+    if (total === 3) return "Ace-deuce";
+    if (total === 4) return hard ? "Little Joe, hard four" : "Easy four";
+    if (total === 5) return "Fever five";
+    if (total === 6) return hard ? "Hard six" : "Easy six";
+    if (total === 8) return hard ? "Square pair, hard eight" : "Easy eight";
+    if (total === 9) return "Nina, center field";
+    if (total === 10) return hard ? "Hard ten" : "Easy ten";
+    if (total === 11) return "Yo-leven";
+    if (total === 12) return "Boxcars, midnight";
+    return String(total);
+  }
+
   function dealerBanner(id, file, name, role, opening) {
     return '<div class="dealer"><img src="assets/dealers/' + file + '" alt="" width="84" height="84"><div><strong>' + name + '</strong><small>' + role + '</small><p class="dealer-line" id="' + id + '">' + opening + '</p></div></div>';
   }
@@ -154,7 +189,7 @@
     var bet = 0;
     var phase = "bet";
     root.innerHTML =
-      dealerBanner("bj-line", "inez.jpg", "Inez Calder", "Blackjack / 21. Stands on 17. Does not do pep talks.", "Pick a bet. I have a shoe to deal and zero patience.") +
+      dealerBanner("bj-line", "inez.jpg", "Inez Calder", "Blackjack / 21. A snapper pays 3 to 2. She stands on every 17.", "Shoe's live. Bet, or get off my layout.") +
       '<div class="felt">' +
       '<div class="hand-row"><span>Inez</span><div id="bj-dealer"></div><em id="bj-dealer-total"></em></div>' +
       '<div class="hand-row"><span>You</span><div id="bj-player"></div><em id="bj-player-total"></em></div>' +
@@ -220,9 +255,9 @@
       var dealerTotal;
       if (playerTotal > 21) {
         finish("Bust. The " + chips(bet) + " bet is gone.", quip([
-          "Bust. That's what greed looks like with the volume up.",
-          "Too many. The cards are not your friends, and neither am I.",
-          "Bust. You played that like the chips insulted you."
+          "Bust. Stiffs die ugly, and that was a stiff.",
+          "Over 21. You pay first. That's the whole damn game.",
+          "Bust. The shoe does not do sympathy."
         ]));
         return;
       }
@@ -232,10 +267,10 @@
       if (isNatural(player) && !isNatural(dealer)) {
         var natural = bet + Math.floor(bet * 3 / 2);
         pay(natural, "blackjack +" + natural);
-        finish("Blackjack. Paid " + chips(natural) + ".", quip([
-          "Natural. Take the payout and don't make a speech.",
-          "Twenty-one in two. Fine. I'll allow it.",
-          "Blackjack. Enjoy the one hand I actually respect."
+        finish("Snapper. Paid " + chips(natural) + ".", quip([
+          "Snapper. Two-card 21. Take the 3 to 2 and shut up.",
+          "Natural. Snapper pays. Don't make a speech.",
+          "Snapper. The only hand at this table I respect."
         ]));
         return;
       }
@@ -251,9 +286,9 @@
       if (playerTotal === dealerTotal) {
         pay(bet, "blackjack push");
         finish("Push. Bet returned.", quip([
-          "Push. We both wasted a perfectly good minute.",
-          "Nobody wins. Including my mood.",
-          "Even. Take your chips and pretend that was strategy."
+          "Push. Same total. Your bet stays put.",
+          "Push. Nobody wins. Don't clap.",
+          "Push. Take it back and try a hand that isn't a tie."
         ]));
         return;
       }
@@ -314,11 +349,15 @@
         settle();
         return;
       }
-      line.textContent = quip([
-        "Cards are out. Try not to do anything stupid.",
-        "Hit, stand, or double. The clock is not your friend.",
-        "Your move. I already know how this ends."
-      ]);
+      line.textContent = isSoft(player)
+        ? "Soft " + handValue(player) + ". You can hit. A stiff cannot say that."
+        : (handValue(player) >= 12 && handValue(player) <= 16
+          ? "Stiff. " + handValue(player) + ". Hit, stand, or double. Don't whine."
+          : quip([
+            "Cards are out of the shoe. Your action.",
+            "Hit, stand, or double. A snapper pays 3 to 2.",
+            "Your move. I already know how this stiff ends."
+          ]));
       msg.textContent = "Hit, stand, or double.";
       showPlay();
     }
@@ -332,7 +371,7 @@
     var side = "pass";
     var rolling = false;
     root.innerHTML =
-      dealerBanner("craps-line", "benny.jpg", "Benny Quill", "Craps stickman. Loud on purpose. Pass line or don't.", "Put chips on the felt or get the hell off my dice.") +
+      dealerBanner("craps-line", "benny.jpg", "Benny Quill", "Stickman. Bones, yo-leven, snake eyes, seven-out.", "Bones are in the middle. Bet the line or get off my stick.") +
       '<div class="felt">' +
       '<div class="dice-row" id="craps-dice"><span class="die">–</span><span class="die">–</span></div>' +
       '<p id="craps-point" class="game-msg">No point. Pass wins on 7 or 11, loses on 2, 3, or 12.</p>' +
@@ -433,7 +472,7 @@
       }
       if (ViceClub.debit(amount, "craps bet −" + amount) === null) return;
       bet = amount;
-      line.textContent = "Dice are out. Do something stupid and profitable.";
+      line.textContent = "Bones are out. Come-out roll. Do something loud.";
       roll();
     }
 
@@ -443,88 +482,47 @@
       var a = 1 + Math.floor(Math.random() * 6);
       var b = 1 + Math.floor(Math.random() * 6);
       var total = a + b;
+      var call = boneName(total, a, b);
       showDice(a, b);
       if (!point) {
         if (side === "pass") {
-          if (total === 7 || total === 11) {
-            resolveWin(total + " wins the pass line. Paid " + chips(bet * 2) + ".", quip([
-              total + "! Pay the line! That's what I'm yelling about!",
-              "Winner on the come-out! The dice showed up drunk and generous!",
-              "Front line gets paid! Somebody buy these dice a drink!"
-            ]));
+          if (total === 7) {
+            resolveWin("Seven, front line winner. Paid " + chips(bet * 2) + ".", "Seven, front line winner! Pay the line. That is not a seven-out.");
+          } else if (total === 11) {
+            resolveWin("Yo-leven. Pass line wins. Paid " + chips(bet * 2) + ".", "Yo-leven! Six-five, no jive. Front line winner.");
           } else if (total === 2 || total === 3 || total === 12) {
-            resolveLoss(total + " craps. Pass line loses.", quip([
-              "Craps! The dice just flipped you off.",
-              total + ". That's craps, and it is rude.",
-              "Come-out craps. The dice have a sick sense of humor."
-            ]));
+            resolveLoss(call + ". Pass line craps.", call + ". Craps. Line away.");
           } else {
-            setPoint(total);
+            setPoint(total, call);
           }
-        } else if (total === 7 || total === 11) {
-          resolveLoss(total + " loses the don't pass.", quip([
-            total + " on the come-out. Don't-pass just ate dirt.",
-            "Seven-eleven, don't-pass is dead. Should've believed in something.",
-            "Come-out winner for the pass. Your don't-pass bet is toast."
-          ]));
+        } else if (total === 7) {
+          resolveLoss("Seven, front line winner. Don't pass loses.", "Seven, front line winner. The don't just died.");
+        } else if (total === 11) {
+          resolveLoss("Yo-leven. Don't pass loses.", "Yo-leven. Don't-pass is dead. Eleven is not seven.");
         } else if (total === 12) {
-          resolvePush("12 is a push on don't pass. Bet returned.", "Twelve. Push. Even the dice are being assholes.");
+          resolvePush("Boxcars. Midnight. Push on the don't. Bet returned.", "Boxcars. Midnight. Twelve is a push on the don't.");
         } else if (total === 2 || total === 3) {
-          resolveWin(total + " wins the don't pass. Paid " + chips(bet * 2) + ".", quip([
-            "Don't pass gets paid! The cowards eat tonight!",
-            total + "! The scared money was right. I hate that.",
-            "Craps for the come-out, cash for the don't. Beautiful and annoying."
-          ]));
+          resolveWin(call + ". Don't pass wins. Paid " + chips(bet * 2) + ".", call + ". Dark side gets paid.");
         } else {
-          setPoint(total);
+          setPoint(total, call);
         }
       } else if (total === point) {
-        if (side === "pass") {
-          resolveWin("Point " + point + " hit. Paid " + chips(bet * 2) + ".", quip([
-            "Point! Pay these beautiful bastards!",
-            point + " hit! I told the dice to behave and they listened!",
-            "There it is! Point made. Don't you dare act surprised."
-          ]));
-        } else {
-          resolveLoss("Point " + point + " loses the don't pass.", quip([
-            "Point made. Don't-pass just got embarrassed.",
-            "The number came. Your don't-pass bet can go sit in the corner.",
-            point + ". That's the point, and you were betting against fun."
-          ]));
-        }
+        if (side === "pass") resolveWin(call + ". Point made. Paid " + chips(bet * 2) + ".", call + ". Point made. Pay the front line.");
+        else resolveLoss(call + ". Don't pass loses.", call + ". Point made. Don't-pass sits down.");
       } else if (total === 7) {
-        if (side === "pass") {
-          resolveLoss("Seven out. Pass line loses.", quip([
-            "Seven out! The dice went to hell. Next shooter!",
-            "Seven out. Everybody groan like you mean it.",
-            "Seven. The roll is dead. That one hurt me too."
-          ]));
-        } else {
-          resolveWin("Seven out. Don't pass is paid " + chips(bet * 2) + ".", quip([
-            "Seven out! Don't-pass gets paid. The vultures win.",
-            "Seven. Pass line dies, don't-pass cashes. Cold-blooded.",
-            "Seven out and the don'ts are grinning. I see you."
-          ]));
-        }
+        if (side === "pass") resolveLoss("Seven out, line away.", "Seven out, line away. Big red. Next shooter.");
+        else resolveWin("Seven out, line away. Don't pass paid " + chips(bet * 2) + ".", "Seven out, line away. The don'ts get paid.");
       } else {
-        line.textContent = quip([
-          total + ". Still the point. Roll the damn things.",
-          "Nothing. Point is still " + point + ". Don't get cute.",
-          total + ". The dice are stalling. I respect the drama."
-        ]);
+        line.textContent = call + ". Point is still " + point + ". Roll the bones.";
         msg.textContent = total + ". Point is still " + point + ".";
       }
       rolling = false;
     }
 
-    function setPoint(total) {
+    function setPoint(total, call) {
       point = total;
-      pointLine.textContent = "Point is " + point + ". " + (side === "pass" ? "Pass wins if it rolls again before 7." : "Don't pass wins if 7 rolls before the point.");
-      line.textContent = quip([
-        "Point is " + point + ". Don't seven-out or I'll take it personally.",
-        "Mark the " + point + ". The dice are on the clock now.",
-        point + " is the point. Roll like you mean it."
-      ]);
+      pointLine.textContent = "Point is " + point + ". " + (side === "pass" ? "Pass wins if the point rolls again before a seven." : "Don't pass wins if seven rolls before the point.");
+      line.textContent = (call || point) + " is the point. Mark it. Don't say seven unless you want big red.";
       msg.textContent = "Come-out was " + total + ".";
       sideHost.innerHTML = "";
       showBets();
@@ -538,7 +536,7 @@
     var buttonSeat = 0;
     var hand = null;
     root.innerHTML =
-      dealerBanner("he-line", "cass.jpg", "Cass Morrow", "Hold'em. Quiet. Mean when it counts. Blinds 25 / 50.", "Fifty to sit. Your ego is not a blind.") +
+      dealerBanner("he-line", "cass.jpg", "Cass Morrow", "Hold'em. Your action, then the muck. Blinds 25 / 50.", "Your action when it's your turn. Blinds are 25 and 50.") +
       '<div class="felt">' +
       '<div class="hand-row"><span>Board</span><div id="he-board"></div></div>' +
       '<div class="hand-row"><span id="he-opp-a">Rae</span><div id="he-a"></div></div>' +
@@ -619,14 +617,14 @@
       msg.textContent = text;
       line.textContent = heroWon > 0
         ? quip([
-          "Pot's yours. Don't start a toast.",
-          "You dragged it. Try not to look shocked.",
-          "Nice hand. Don't get used to the feeling."
+          "Pot's yours. Muck the losers.",
+          "You dragged it. Don't announce the nuts.",
+          "Side pot or main, it's yours. Sit down."
         ])
         : quip([
-          "Not your hand. Shocking, I know.",
-          "You lost. The table will survive the grief.",
-          "Folded or outdrawn. Either way, sit down."
+          "Muck. Not your hand.",
+          "You lose. The nuts were somewhere else.",
+          "All-in or folded, the result is the same. You're out."
         ]);
       render();
       actions.innerHTML = "";
@@ -739,11 +737,9 @@
       }
       hand.toAct = nextActor((buttonSeat + 1) % 3);
       msg.textContent = hand.street.charAt(0).toUpperCase() + hand.street.slice(1) + ".";
-      line.textContent = quip([
-        hand.street + ". Try to look calm. You're failing.",
-        "New card. Your face already told the table.",
-        "Street's out. Bet like you mean it or check and suffer."
-      ]);
+      line.textContent = hand.street === "flop"
+        ? "Flop is out. Your action."
+        : (hand.street === "turn" ? "Turn. Your action." : "River. Last action.");
       render();
       if (hand.seats[hand.toAct].id === "hero") showHeroActions();
       else window.setTimeout(botAct, 450);
@@ -802,13 +798,11 @@
         seat.acted = true;
       } else seat.acted = true;
       if (seat.folded) {
-        line.textContent = quip([
-          seat.name + " folded. First smart thing at this table.",
-          seat.name + " got out. I almost respect it.",
-          "Fold from " + seat.name + ". The hand was ugly and they knew."
-        ]);
+        line.textContent = "Muck. " + seat.name + " is done.";
+      } else if (seat.allin) {
+        line.textContent = seat.name + " is all-in. Side pot if the stacks don't match.";
       } else {
-        line.textContent = seat.name + " stays in. Brave or stupid. We'll see.";
+        line.textContent = seat.name + " stays. Your action next, if it's you.";
       }
       msg.textContent = seat.name + (seat.folded ? " folds." : " acts.");
       continueHand();
@@ -846,13 +840,13 @@
 
     function deal() {
       if (!requirePlayer()) {
-        line.textContent = "You're not in the club. I don't deal to empty chairs.";
+        line.textContent = "You're not in the club. No action without a name.";
         msg.textContent = "Enter the club before you play.";
         return;
       }
       var balance = ViceClub.balance();
       if (balance < 50) {
-        line.textContent = "You can't even post a blind. That's embarrassing.";
+        line.textContent = "You can't post the blind. No hand.";
         msg.textContent = "You need at least 50.00 play chips to post a blind.";
         return;
       }
@@ -876,11 +870,7 @@
       putChips(hand.seats[(buttonSeat + 2) % 3], 50, "hold'em blind −50");
       hand.currentBet = hand.seats[(buttonSeat + 2) % 3].bet;
       hand.toAct = nextActor(buttonSeat);
-      line.textContent = quip([
-        "Blinds are in. Pretend you have a plan.",
-        "Cards are out. Look mean. It won't help.",
-        "Your action, if the button says so. Don't stall."
-      ]);
+      line.textContent = "Blinds are posted. Your action.";
       msg.textContent = "Blinds are posted.";
       render();
       if (hand.seats[hand.toAct].id === "hero") showHeroActions();
