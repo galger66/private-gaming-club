@@ -460,6 +460,15 @@ footer {
   box-shadow: 0 0 14px rgba(0, 240, 255, 0.55);
 }
 
+.char-card.is-busted,
+.char-card:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  box-shadow: none;
+  border-color: var(--purple);
+}
+
+
 .login-actions {
   display: flex;
   flex-wrap: wrap;
