@@ -28,12 +28,12 @@ All content is placeholder and for early-stage planning only.
 `music.js` adds a glowing NEON BEATS control: play/pause, four original procedural synthwave tracks, volume, and a level meter. Nothing is a third-party recording. Browsers start sound only after a click.
 
 ## Play chips
-Enter Club lets a visitor pick or randomize a character and username. A new name starts with 1,000 play chips, saved only in that browser. Chips have no cash value and cannot be redeemed. This is not a real-money account.
+Enter Club lets a visitor pick or randomize a character and username. A new name starts with 5,000.00 play chips, saved only in that browser. Chips have no cash value and cannot be redeemed. This is not a real-money account.
 
 ## Chip loop
-- New name: 1,000 play chips.
-- Floor: under 200, one top-up to 200 per browser visit.
-- Free chips stop at 5,000.
+- New name: 5,000.00 play chips.
+- Free chips stop at 5,000.00.
 - Event seat: 25 chips burned. Not paid to the club.
-- The header shows the last change, such as `seat fee −25`.
-- No shop, no rake, no cash-out.
+- At zero, that character is out. Restart requires a different character. A new username can use any character and starts at 5,000.00.
+- The header shows the last change, such as `seat fee −25.00` or `out of chips`.
+- No shop, no rake, no cash-out, no automatic refill.
