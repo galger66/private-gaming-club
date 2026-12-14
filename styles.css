@@ -524,3 +524,107 @@ footer {
   color: var(--muted);
   box-shadow: none;
 }
+
+.game { margin: 2rem 0 2.5rem; }
+
+.dealer {
+  display: flex;
+  gap: 0.9rem;
+  align-items: center;
+  margin: 0.6rem 0 0.8rem;
+  padding: 0.7rem;
+  border: 1px solid var(--pink);
+  background: rgba(12, 0, 24, 0.9);
+  box-shadow: 0 0 16px rgba(255, 45, 149, 0.25);
+}
+
+.dealer img {
+  width: 84px;
+  height: 84px;
+  object-fit: cover;
+  border: 1px solid var(--cyan);
+  flex: none;
+}
+
+.dealer strong {
+  display: block;
+  font-family: "Oswald", sans-serif;
+  letter-spacing: 0.06em;
+  font-size: 1.15rem;
+}
+
+.dealer small {
+  display: block;
+  color: var(--cyan);
+  letter-spacing: 0.04em;
+}
+
+.dealer-line {
+  margin: 0.35rem 0 0;
+  color: var(--yellow);
+  font-size: 1.05rem;
+}
+
+.felt {
+  background: radial-gradient(circle at 50% 30%, #0d4a38, #06281f 70%);
+  border: 1px solid var(--cyan);
+  padding: 1rem;
+  box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.45);
+}
+
+.hand-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.45rem 0;
+}
+
+.hand-row span {
+  min-width: 4.5rem;
+  font-family: "Oswald", sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+
+.pcard {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 74px;
+  margin-right: 0.35rem;
+  border-radius: 6px;
+  background: #fff8ee;
+  color: #1a1028;
+  font-family: "Oswald", sans-serif;
+  font-size: 1rem;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+}
+
+.pcard.red { color: #c41040; }
+
+.pcard.back {
+  background: linear-gradient(145deg, #ff2d95, #3a0070);
+  color: transparent;
+  box-shadow: 0 0 10px rgba(255, 45, 149, 0.45);
+}
+
+.dice-row { display: flex; gap: 0.6rem; margin-bottom: 0.4rem; }
+
+.die {
+  width: 64px;
+  height: 64px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff8ee;
+  color: #1a1028;
+  font-family: "Oswald", sans-serif;
+  font-size: 2rem;
+  border-radius: 8px;
+}
+
+.game-msg { margin: 0.4rem 0 0.6rem; color: var(--text); }
+
